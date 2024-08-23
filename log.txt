@@ -1,4 +1,0 @@
-reveal test
-sleep 5
-echo "HIII"
-clear
