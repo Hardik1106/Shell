@@ -37,6 +37,10 @@ void hop(char* command) {
         } else if (strncmp(path, ".",1) == 0) {
             strcpy(temp, ".");
         } else if (strncmp(path, "-",1) == 0) {
+            if(strcmp(prev_dir, "") == 0) {
+                printf("No previous directory found\n");
+                return;
+            }
             strcpy(temp, prev_dir);
         } else {
             strcpy(temp, path);

@@ -42,5 +42,13 @@ extern char* home_dir;
 extern char* prev_dir;
 extern search_context_t context;
 
+typedef struct bg_process {
+    pid_t pid;
+    char *command;
+} bg_process;
+
+#define MAX_BG_PROCESSES 100
+extern bg_process bg_processes[MAX_BG_PROCESSES];
+extern int bg_process_count;
 
 #endif

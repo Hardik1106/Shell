@@ -1,11 +1,11 @@
 #include "common.h"
 
 char* relativepath(const char *path,const char *start_dir,char* ans) {
+    // printf("path: %s\n", path);
+    // printf("start_dir: %s\n", start_dir);
     if(strncmp(start_dir,"./",2) == 0) {
         start_dir += 2;
     }
-    // printf("path: %s\n", path);
-    // printf("start_dir: %s\n", start_dir);
     for(int i = 0; i < strlen(path); i++) {
         if(strncmp(path + i, start_dir, strlen(start_dir)) == 0) {
             strcpy(ans, path + i + strlen(start_dir));
@@ -119,11 +119,22 @@ void seek_init(char *command) {
 
     context.search_target = args[optind++];
     if(optind < argc) {
-    context.start_dir = args[optind];
+        context.start_dir = args[optind];   
     } else {
-        context.start_dir = ".";
+        char cwd[PATH_MAX];
+        getcwd(cwd, sizeof(cwd));
+        context.start_dir = cwd;
+    }
+    if(context.start_dir[0] == '~') {
+        char temp[PATH_MAX];
+        strcpy(temp, home_dir);
+        strcat(temp, context.start_dir + 1);
+        context.start_dir = temp;
+    } else if(context.start_dir[0] == '-') {
+        context.start_dir = prev_dir;
     }
 
+    strcpy(trim_whitespace(context.search_target), context.search_target);
     // printf("Searching for %s in %s\n", context.search_target, context.start_dir);
     // printf("Only Directories: %d\n", context.only_dirs);
     // printf("Only Files: %d\n", context.only_files);
@@ -131,7 +142,7 @@ void seek_init(char *command) {
 
     char target_directory[PATH_MAX];
     if (optind < argc) {
-        realpath(args[optind], target_directory);
+        strcpy(target_directory, context.start_dir);
     } else {
         getcwd(target_directory, sizeof(target_directory));
     }

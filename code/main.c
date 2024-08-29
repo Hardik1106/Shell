@@ -31,7 +31,7 @@ int main() {
         // Read the command
         char command[INPUT_MAX_SIZE];
         if (fgets(command, sizeof(command), stdin) == NULL) {
-            perror("fgets() error , exiting...");
+            // perror("fgets() error , exiting...");
             continue;
         }
         command[strcspn(command, "\n")] = 0; // Remove newline character
