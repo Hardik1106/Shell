@@ -51,4 +51,7 @@ typedef struct bg_process {
 extern bg_process bg_processes[MAX_BG_PROCESSES];
 extern int bg_process_count;
 
+extern int fg_proc_time;
+extern char* fg_proc_name;
+
 #endif

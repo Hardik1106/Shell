@@ -87,7 +87,8 @@ void execute_command(char *command, bool is_background) {
             time(&end_time); // Record end time
             double elapsed_time = difftime(end_time, start_time);
             if (elapsed_time > 2) {
-                printf("%s : %ds\n", args[0], (int)elapsed_time);
+                strcpy(fg_proc_name, args[0]);
+                fg_proc_time = (int)elapsed_time;
             }
         } else{
             bg_processes[bg_process_count].pid = pid;

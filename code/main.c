@@ -15,6 +15,8 @@ int main() {
     strcpy(home_dir, temp);
     prev_dir = malloc(PATH_MAX);
 
+    fg_proc_name = malloc(INPUT_MAX_SIZE);
+
     // Set the signal handler for SIGCHLD
     struct sigaction sa;
     sa.sa_sigaction = sigchld_handler;
@@ -55,6 +57,7 @@ int main() {
         }
     }
 
+    free(fg_proc_name);
     free(home_dir);
     free(prev_dir);
     return 0;
