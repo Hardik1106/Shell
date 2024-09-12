@@ -50,7 +50,7 @@ void print_proc_info(pid_t pid) {
     snprintf(path, sizeof(path), "/proc/%d/statm", pid);
     fd = open(path, O_RDONLY);
     if (fd == -1) {
-        perror("open");
+        printf("Error: Could not open file\n");
         return;
     }
     len = read(fd, buffer, sizeof(buffer) - 1);

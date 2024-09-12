@@ -2,8 +2,8 @@
 #define _SIGNALS_H
 
 void ping(char* command);
-void handle_sigint(int sig);
-void handle_sigtstp(int sig);
-void handle_sigchld(int sig);
+void handle_sigint();
+void handle_sigstop();
+void handle_sigchld();
 
 #endif

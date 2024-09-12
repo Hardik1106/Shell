@@ -11,7 +11,6 @@
 #include <fcntl.h>
 #include <ftw.h>
 #include <errno.h>
-#include <signal.h>
 #include <dirent.h>
 #include <pwd.h>
 #include <grp.h>
@@ -24,9 +23,11 @@
 #include <sys/resource.h>
 #include <sys/select.h>
 #include <sys/ioctl.h>
+#include <sys/signal.h>
 #include <termios.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <libgen.h>
 
 #include "displayprompt.h"
 #include "trimextra.h"
@@ -49,24 +50,19 @@
 #define MAX_CMD_LEN 1024
 #define MAX_ARGS 100
 #define MAX_PROCESSES 100
+#define MAX_TOKENS 100
+
+extern pid_t Shell;
 
 extern char* home_dir;
 extern char* prev_dir;
 extern search_context_t context;
 
-typedef struct bg_process {
-    pid_t pid;
-    char *command;
-} bg_process;
-
 typedef struct {
     pid_t pid;
     char command[INPUT_MAX_SIZE];
-    char state[10]; // can only be running stopped
+    char state[20];
 } ProcessInfo;
-
-extern bg_process bg_processes[MAX_PROCESSES];
-extern int bg_process_count;
 
 extern ProcessInfo processes[MAX_PROCESSES];
 extern int process_count;

@@ -1,6 +1,15 @@
 #include "common.h"
 
+void cleanup_background_processes() {
+    for (int i = 0; i < process_count; i++) {
+        if (strcmp(processes[i].state, "Running") == 0) {
+            kill(processes[i].pid, SIGKILL);
+        }
+    }
+}
+
 int main() {
+    Shell = getpid();
     // Get the home directory
     char temp[PATH_MAX];
     if (getcwd(temp, sizeof(temp)) == NULL) {
@@ -13,26 +22,26 @@ int main() {
 
     fg_proc_name = malloc(INPUT_MAX_SIZE);
 
-    // Set the signal handler for SIGCHLD
-    struct sigaction sa;
+    struct sigaction act;
+    act.sa_handler = handle_sigstop;
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = 0;
+    sigaction(SIGTSTP, &act, NULL);  
 
-    // Set up SIGINT handler
-    sa.sa_handler = handle_sigint;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-    sigaction(SIGINT, &sa, NULL);
+    struct sigaction act2;
+    act2.sa_handler = handle_sigchld;
+    sigemptyset(&act2.sa_mask);
+    act2.sa_flags = 0;
+    sigaction(SIGCHLD, &act2, NULL);
+    
+    struct sigaction act3;
+    act3.sa_handler = handle_sigint;
+    sigemptyset(&act3.sa_mask);
+    act3.sa_flags = 0;
+    sigaction(SIGINT, &act3, NULL);
 
-    // Set up SIGTSTP handler
-    sa.sa_handler = handle_sigtstp;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-    sigaction(SIGTSTP, &sa, NULL);
-
-    // Set up SIGCHLD handler
-    sa.sa_handler = handle_sigchld;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-    sigaction(SIGCHLD, &sa, NULL);
+    // Clear the screen
+    // fputs("\033c", stdout);
 
     while (1){
         // Display the prompt
@@ -40,25 +49,21 @@ int main() {
 
         // Read the command
         char command[INPUT_MAX_SIZE];
-        if (fgets(command, sizeof(command), stdin) == NULL) {
-            if (feof(stdin)) {
-                // Handle Ctrl-D
-                printf("Logging out...\n");
-                for (int i = 0; i < process_count; i++) {
-                    kill(processes[i].pid, SIGKILL);
-                }
-                break;
-            }
+        fgets(command, INPUT_MAX_SIZE, stdin);
+        // handle ctrl+d
+        if(feof(stdin)){
+            printf("Loging Out...\n");
+            // clear all the processes
+            cleanup_background_processes();
+            exit(0);
+        }
+        strcpy(command, trim_whitespace(command));
+        if (strlen(command) == 0) {
             continue;
         }
-        strcpy(command,trim_whitespace(command));
-        if(strlen(command)==0 || strcmp(command,"\n")==0){
-            continue;
-        }
-        command[strcspn(command, "\n")] = 0; // Remove newline character
-
         // Process the command accordingly 
         if(strcmp(command,"exit")==0 || strcmp(command,"quit")==0 || strcmp(command,"q")==0){
+            cleanup_background_processes();
             break;
         } else {
             bool flag = 0;
@@ -71,7 +76,9 @@ int main() {
             if(!flag){
                 log_message(command);
             }
+
             process_input(command);
+            command[0] = '\0';
         }
     }
 

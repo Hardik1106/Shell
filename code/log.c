@@ -1,13 +1,23 @@
 #include "common.h"
 
 void handle_log(char *command) {
-    if(strncmp(command+4, "purge", 3) == 0){
-        log_delete();
-    } else if(strncmp(command+4, "execute", 7) == 0){
-        log_execute(command+12);
-    } else{
+    char *token = strtok(command, " ");
+    token = strtok(NULL, " ");
+    if (token == NULL) {
         log_print();
+    } else if (strcmp(token, "purge") == 0) {
+        log_delete();
+    } else if(strcmp(token, "execute") == 0){
+        token = strtok(NULL, " ");
+        if(token == NULL){
+            printf("Usage: log execute <line_number>\n");
+            return;
+        }
+        int line_number = atoi(token);
+        // printf("Executing line number: %d\n", line_number);
+        log_execute(line_number);
     }
+    return;
 }
 
 void log_message(char *message) {
@@ -117,8 +127,7 @@ void log_delete() {
     close(file);
 }
 
-void log_execute(char *command) {
-    int line_number = atoi(command);
+void log_execute(int line_number) {
     char logpath[PATH_MAX];
     snprintf(logpath, sizeof(logpath), "%s/log.txt", home_dir);
 
@@ -161,8 +170,10 @@ void log_execute(char *command) {
         }
         i++;
     }
-    printf("Executing: %s\n", curr);
+    close(file);
+    // printf("Executing: %s\n", curr);
     log_message(curr);
     process_input(curr);
-    close(file);
+    // printf("Executed\n");
+    return;
 }

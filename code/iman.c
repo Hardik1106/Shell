@@ -94,26 +94,15 @@ void fetch_man_page(const char *command_name) {
     int header_end = 0;
 
     // String to hold the entire response
-    char *response = NULL;
+    char response[BUFFER_SIZE];
+    response[0] = '\0';
     size_t response_size = 0;
 
     // Read the response
     while ((n = read(sockfd, buffer, BUFFER_SIZE - 1)) > 0) {
         buffer[n] = '\0';
 
-        // Reallocate memory for the response
         response_size += n;
-        if((response = (char *)realloc(response, response_size + 1)) == NULL) {
-            perror("Error reallocating memory");
-            close(sockfd);
-            exit(1);
-        }
-
-        if (response == NULL) {
-            perror("Error reallocating memory");
-            close(sockfd);
-            exit(1);
-        }
 
         // Concatenate the buffer to the response
         strcat(response, buffer);
@@ -154,9 +143,8 @@ void fetch_man_page(const char *command_name) {
             // Print the formatted content
             printf("%s\n", pre_start);
         } else {
-            printf("No <PRE> tag found in the response.\n");
+            printf("No command as %s found.\n", command_name);
         }
     }
-
-    free(response);
+    return;
 }

@@ -1,5 +1,18 @@
 #include "common.h"
 
+void enable_raw_mode(struct termios *orig_termios) {
+    struct termios raw = *orig_termios;
+    raw.c_lflag &= ~(ICANON | ECHO); // Disable canonical mode and echo
+    raw.c_cc[VMIN] = 0;              // Min number of characters for non-canonical read
+    raw.c_cc[VTIME] = 1;             // Timeout in deciseconds for non-canonical read
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw); // Apply the settings immediately
+}
+
+void disable_raw_mode(struct termios *orig_termios) {
+    tcsetattr(STDIN_FILENO, TCSANOW, orig_termios); // Restore original terminal settings
+}
+
 pid_t get_most_recent_pid() {
     DIR *proc_dir;
     struct dirent *entry;
@@ -58,14 +71,46 @@ int kbhit(void) {
 }
 
 void neonate(int time_arg) {
+    struct termios orig_termios;
+    tcgetattr(STDIN_FILENO, &orig_termios); // Get current terminal settings
+    enable_raw_mode(&orig_termios);
+
+    time_t last_check = time_arg;
+    if(time_arg == 0){
+        printf("Most recent PID: ");
+        printf("%d\n", get_most_recent_pid());
+        return;
+    }
     while (1) {
-        pid_t pid = get_most_recent_pid();
-        if (pid != -1) {
-            printf("%d\n", pid);
+        // Check the most recent PID every 'time_arg' seconds
+        if (difftime(time(NULL), last_check) >= time_arg) {
+            pid_t pid = get_most_recent_pid();
+            if (pid != -1) {
+                printf("%d\n", pid);
+            }
+            last_check = time(NULL);
         }
-        sleep(time_arg);
         if (kbhit() && getchar() == 'x') {
             break;
         }
     }
+
+    disable_raw_mode(&orig_termios);
+}
+
+void handle_neonate(char *command) {
+    char *token = strtok(command, " ");
+    token = strtok(NULL, " ");
+    if(token == NULL){
+        printf("Usage: neonate -n <time>\n");
+        return;
+    }
+    token = strtok(NULL, " ");
+    if(token == NULL){
+        printf("Usage: neonate -n <time>\n");
+        return;
+    }
+    int time_arg = atoi(token);
+    // printf("Starting neonate with time: %d\n", time_arg);
+    neonate(time_arg);
 }

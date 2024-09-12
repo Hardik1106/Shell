@@ -1,184 +1,227 @@
 #include "common.h"
 
 void execute_command(char *command, bool is_background) {
-    // custom commands
     strcpy(command, trim_whitespace(command));
 
-    if (strncmp(command, "hop", 3) == 0 || strncmp(command, "cd", 2) == 0) {
-        hop(command);
-        return;
+    bool input = false;
+    bool output = false;
+    bool append = false;
+    char input_file[INPUT_MAX_SIZE];
+    char output_file[INPUT_MAX_SIZE];
+    int Inputfd, Outputfd;
+    int InFileIndex = -1, OutFileIndex = -1;
+    int Stdin, Stdout;
+
+    // saving the stdin and stdout
+    Stdin = dup(STDIN_FILENO);
+    Stdout = dup(STDOUT_FILENO);
+    // checking for input and output redirection, if more than one then error and return
+    for (int i = 0; i < strlen(command); i++) {
+        if (command[i] == '<') {
+            if (input) {
+                printf("Error: Multiple input redirections\n");
+                return;
+            }
+            input = true;
+            InFileIndex = i+1;
+        } else if (command[i] == '>') {
+            if (output || append) {
+                printf("Error: Multiple output redirections\n");
+                return;
+            }
+            if (i + 1 < strlen(command) && command[i + 1] == '>') {
+                append = true;
+                i++;
+            } else {
+                output = true;
+            }
+            OutFileIndex = i+1;
+        }
     }
-    if(strncmp(command, "reveal", 6) == 0 && (strncmp(command+6,"\0",1) == 0 || strncmp(command+6," ",1) == 0)){
-        reveal(command);
-        return;
+
+    if (input) {
+        if(command[InFileIndex] == ' '){
+            InFileIndex++;
+        }
+        strcpy(input_file, command + InFileIndex);
+        for(int i = InFileIndex; i < strlen(command); i++){
+            if(command[i] == ' ' || command[i] == '>'){
+                input_file[i-InFileIndex] = '\0';
+                break;
+            }
+        }
     }
-    if(strncmp(command, "log", 3) == 0 && (strncmp(command+3,"\0",1) == 0 || strncmp(command+3," ",1) == 0)){
-        handle_log(command);
-        return;
+    if(output || append){
+        if(command[OutFileIndex] == ' '){
+            OutFileIndex++;
+        }
+        strcpy(output_file, command + OutFileIndex);
+        for(int i = OutFileIndex; i < strlen(command); i++){
+            if(command[i] == ' ' || command[i] == '<'){
+                output_file[i-OutFileIndex] = '\0';
+                break;
+            }
+        }
     }
-    if(strncmp(command, "proclore", 8) == 0 && (strncmp(command+8,"\0",1) == 0 || strncmp(command+8," ",1) == 0)){
-        handle_proclore(command);
-        return;
-    }
-    if(strncmp(command, "seek", 4) == 0 && (strncmp(command+4,"\0",1) == 0 || strncmp(command+4," ",1) == 0)){
-        seek_init(command);
-        return;
-    }
-    if(strncmp(command, "activities" , 10) == 0 && (strncmp(command+10,"\0",1) == 0 || strncmp(command+10," ",1) == 0)){
-        activities();
-        return;
-    }
-    if(strncmp(command, "ping", 4) == 0 && (strncmp(command+4,"\0",1) == 0 || strncmp(command+4," ",1) == 0)){
-        ping(command);
-        return;
-    }
-    if(strncmp(command, "fg",2) == 0 && (strncmp(command+2,"\0",1) == 0 || strncmp(command+2," ",1) == 0)){
-        char *token = strtok(command, " ");
-        token = strtok(NULL, " ");
-        if(token == NULL){
-            printf("Usage: fg <pid>\n");
+
+    // printf("Command: %s\n", command);
+    // printf("Input: %d\n", InFileIndex);
+    // printf("Output: %d\n", OutFileIndex);
+    // printf("Input file: %s\n", input_file);
+    // printf("Output file: %s\n", output_file);
+
+
+    if(input){
+        trim_whitespace(input_file);
+        Inputfd = open(input_file, O_RDONLY);
+        if(Inputfd < 0){
+            printf("Failed to open input file\n");
+            close(Inputfd);
             return;
         }
-        pid_t pid = atoi(token);
-        bring_to_foreground(pid);
-        return;
+        if(dup2(Inputfd, STDIN_FILENO) == 1){
+            printf("Error in dup2\n");
+            close(Inputfd);
+            return;
+        }
+        close(Inputfd);
     }
-    if(strncmp(command, "bg",2) == 0 && (strncmp(command+2,"\0",1) == 0 || strncmp(command+2," ",1) == 0)){
-        char *token = strtok(command, " ");
-        token = strtok(NULL, " ");
-        if(token == NULL){
-            printf("Usage: bg <pid>\n");
+    if(output){
+        trim_whitespace(output_file);
+        Outputfd = open(output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if(Outputfd < 0){
+            printf("Failed to open input file\n");
+            close(Outputfd);
             return;
         }
-        pid_t pid = atoi(token);
-        continue_in_background(pid);
-        return;
+        if(dup2(Outputfd, STDOUT_FILENO) == -1){
+            printf("Error in dup2\n");
+            close(Outputfd);
+            return;
+        }
+        close(Outputfd);
+    } else if(append){
+        Outputfd = open(output_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if(Outputfd < 0){
+            printf("Error opening output file");
+            close(Outputfd);
+            return;
+        }
+        if(dup2(Outputfd, STDOUT_FILENO) == -1){
+            printf("Error in dup2");
+            close(Outputfd);
+            return;
+        }
+        close(Outputfd);
     }
-    if(strncmp(command, "neonate", 7) == 0 && strncmp(command+7," ",1) == 0){
-        char *token = strtok(command, " ");
-        token = strtok(NULL, " ");
-        if(token == NULL){
-            printf("Usage: neonate -n <time>\n");
-            return;
+
+    // making command correct
+    for(int i=0;i<strlen(command);i++){
+        if(command[i] == '<' || command[i] == '>'){
+            command[i] = '\0';
         }
-        token = strtok(NULL, " ");
-        if(token == NULL){
-            printf("Usage: neonate -n <time>\n");
-            return;
-        }
-        int time_arg = atoi(token);
-        // printf("Starting neonate with time: %d\n", time_arg);
-        neonate(time_arg);
-        return;
     }
-    if(strncmp(command, "iMan", 4) == 0 && strncmp(command+4," ",1) == 0){
-        char *token = strtok(command, " ");
-        token = strtok(NULL, " ");
-        if(token == NULL){
-            printf("Usage: iman <command>\n");
+    strcpy(command,trim_whitespace(command));
+
+    // custom commands
+    if(!input){
+        if(strncmp(command, "hop", 3) == 0 && (strncmp(command+3,"\0",1) == 0 || strncmp(command+3," ",1) == 0)){
+            hop(command);
             return;
         }
-        fetch_man_page(token);
-        return;
+        if(strncmp(command, "reveal", 6) == 0 && (strncmp(command+6,"\0",1) == 0 || strncmp(command+6," ",1) == 0)){
+            reveal(command);
+            return;
+        }
+        if(strncmp(command, "log", 3) == 0 && (strncmp(command+3,"\0",1) == 0 || strncmp(command+3," ",1) == 0)){
+            handle_log(command);
+            return;
+        }
+        if(strncmp(command, "proclore", 8) == 0 && (strncmp(command+8,"\0",1) == 0 || strncmp(command+8," ",1) == 0)){
+            handle_proclore(command);
+            return;
+        }
+        if(strncmp(command, "seek", 4) == 0 && (strncmp(command+4,"\0",1) == 0 || strncmp(command+4," ",1) == 0)){
+            seek_init(command);
+            return;
+        }
+        if(strncmp(command, "activities" , 10) == 0 && (strncmp(command+10,"\0",1) == 0 || strncmp(command+10," ",1) == 0)){
+            activities();
+            return;
+        }
+        if(strncmp(command, "ping", 4) == 0 && (strncmp(command+4,"\0",1) == 0 || strncmp(command+4," ",1) == 0)){
+            ping(command);
+            return;
+        }
+        if(strncmp(command, "fg",2) == 0 && (strncmp(command+2,"\0",1) == 0 || strncmp(command+2," ",1) == 0)){
+            handle_fg(command);
+            return;
+        }
+        if(strncmp(command, "bg",2) == 0 && (strncmp(command+2,"\0",1) == 0 || strncmp(command+2," ",1) == 0)){
+            handle_bg(command);
+            return;
+        }
+        if(strncmp(command, "neonate", 7) == 0 && strncmp(command+7," ",1) == 0){
+            handle_neonate(command);
+            return;
+        }
+        if(strncmp(command, "iMan", 4) == 0 && strncmp(command+4," ",1) == 0){
+            char *token = strtok(command, " ");
+            token = strtok(NULL, " ");
+            if(token == NULL){
+                printf("Usage: iman <command>\n");
+                return;
+            }
+            fetch_man_page(token);
+            return;
+        }
     }
     // system commands
     // printf("%d\n", is_background);
     // printf("Command: %s\n", command);
 
     char *args[MAX_ARGS];
-    char *input_file = NULL;
-    char *output_file = NULL;
-    int append = 0;
-
-    char *rest = command;
-    char *token;
+    char *token = strtok(command, " ");
     int i = 0;
-    while ((token = strtok_r(rest, " ", &rest))) {
-        if (strcmp(token, "<") == 0) {
-            token = strtok_r(rest, " ", &rest);
-            if (token == NULL) {
-                fprintf(stderr, "Syntax error: expected input file after '<'\n");
-                return;
-            }
-            input_file = token;
-        } else if (strcmp(token, ">") == 0) {
-            token = strtok_r(rest, " ", &rest);
-            if (token == NULL) {
-                fprintf(stderr, "Syntax error: expected output file after '>'\n");
-                return;
-            }
-            output_file = token;
-            append = 0;
-        } else if (strcmp(token, ">>") == 0) {
-            token = strtok_r(rest, " ", &rest);
-            if (token == NULL) {
-                fprintf(stderr, "Syntax error: expected output file after '>>'\n");
-                return;
-            }
-            output_file = token;
-            append = 1;
-        } else {
-            args[i] = token;
-            i++;
-        }    
+    while (token != NULL) {
+        args[i] = token;
+        token = strtok(NULL, " ");
+        i++;
     }
     args[i] = NULL;
-
+    if (args[0] == NULL) {
+        return;
+    }
+    if(strcmp(args[0],"echo") == 0 && input){
+        printf("Error: Input redirection not allowed with echo\n");
+        return;
+    }
     pid_t pid = fork();
     if (pid == 0) {
         // Child process
-
-        // Handle input redirection
-        if (input_file != NULL) {
-            int fd = open(input_file, O_RDONLY);
-            if (fd < 0) {
-                perror("No such input file found!");
-                exit(EXIT_FAILURE);
-            }
-            dup2(fd, STDIN_FILENO);
-            close(fd);
+        // printf("Command: %s\n", args[0]);
+        // printf("Args: ");
+        for(int j=0;j<i;j++){
+            printf("%s ", args[j]);
         }
-
-        // Handle output redirection
-        if (output_file != NULL) {
-            int fd;
-            if (append) {
-                fd = open(output_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
-            } else {
-                fd = open(output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            }
-            if (fd < 0) {
-                perror("Failed to open output file");
-                exit(EXIT_FAILURE);
-            }
-            dup2(fd, STDOUT_FILENO);
-            close(fd);
-        }  
-
-        // Execute the command
         if (execvp(args[0], args) == -1) {
-            printf("Error in executing command\n");
+            printf("Error: %s: command not found\n", args[0]);
         }
-        return;        
-
+        exit(EXIT_FAILURE);
     } else if (pid < 0) {
         // Fork failed
         perror("fork() error");
     } else {
         // Parent process
-        add_process(pid, args[0]);
         if (!is_background) {
             foreground_pid = pid;
+            strcpy(fg_proc_name, args[0]);
             int status;
             time_t start_time, end_time;
             time(&start_time); // Record start time
             waitpid(pid, &status, WUNTRACED);
-            if (WIFSTOPPED(status)) {
-                update_process_state(pid, "Stopped");
-            } else {
-                foreground_pid = -1;
-                update_process_state(pid, "Stopped");
-            }
+            foreground_pid = -1;
+            strcpy(fg_proc_name, "");
             time(&end_time); // Record end time
             double elapsed_time = difftime(end_time, start_time);
             if (elapsed_time > 2) {
@@ -186,16 +229,19 @@ void execute_command(char *command, bool is_background) {
                 fg_proc_time = (int)elapsed_time;
             }
         } else{
-            if(bg_process_count < MAX_PROCESSES){
-                bg_processes[bg_process_count].pid = pid;
-                bg_processes[bg_process_count].command = malloc(strlen(args[0]) + 1);
-                strcpy(bg_processes[bg_process_count].command, args[0]);
-                printf("Background process %s started with pid: %d\n", bg_processes[bg_process_count].command, pid);
-                bg_process_count++;
-            } else{
-                printf("Cannot run more than %d background processes\n", MAX_PROCESSES);
-            }
+            add_process(pid, args[0]);
+            printf("Background process %s started with pid: %d\n", args[0], pid);
         }
     }
+
+    // restoring the stdin and stdout
+    if(input){
+        dup2(Stdin, STDIN_FILENO);
+    }
+    if(output || append){
+        dup2(Stdout, STDOUT_FILENO);
+    }
+    input_file[0] = '\0';
+    output_file[0] = '\0';
     return;
 }

@@ -50,3 +50,25 @@ void continue_in_background(pid_t pid) {
 
     printf("Process %d continued in background\n", pid);
 }
+
+void handle_fg(char *command) {
+    char *token = strtok(command, " ");
+    token = strtok(NULL, " ");
+    if (token == NULL) {
+        printf("Usage: fg <pid>\n");
+        return;
+    }
+    pid_t pid = atoi(token);
+    bring_to_foreground(pid);
+}
+
+void handle_bg(char *command) {
+    char *token = strtok(command, " ");
+    token = strtok(NULL, " ");
+    if (token == NULL) {
+        printf("Usage: bg <pid>\n");
+        return;
+    }
+    pid_t pid = atoi(token);
+    continue_in_background(pid);
+}

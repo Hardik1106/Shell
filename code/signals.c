@@ -31,50 +31,40 @@ void ping(char* command) {
     }
 }
 
-void handle_sigint(int sig) {
-    if (foreground_pid != -1) {
-        kill(foreground_pid, SIGINT);
-    } else{
+void handle_sigint() {
+    if (foreground_pid == -1){
         printf("\n");
-    }
-    return;
-}
-
-void handle_sigtstp(int sig) {
-    if (foreground_pid != -1) {
-        // Push the process to background
-        for (int i = 0; i < process_count; i++) {
-            if (processes[i].pid == foreground_pid) {
-                strcpy(processes[i].state, "stopped");
-                if(bg_process_count < MAX_PROCESSES){
-                    bg_processes[bg_process_count].pid = foreground_pid;
-                    bg_processes[bg_process_count].command = malloc(strlen(processes[i].command) + 1);
-                    strcpy(bg_processes[bg_process_count].command, processes[i].command);
-                    bg_process_count++;
-                } else {
-                    printf("Cannot push process to background. Maximum limit reached\n");
-                }
-                break;
-            }
+        return;
+    } else {
+        if(kill(foreground_pid, SIGINT) == -1){
+            perror("Failed to send signal");
         }
-    } else{
-        printf("\n");
     }
     return;
 }
 
-void handle_background_processes() {
+void handle_sigstop() {
+    if (foreground_pid != -1){
+        // setpgid(foreground_pid, 0); // Move to background process group
+        // Push the process to background
+        (kill(foreground_pid, SIGTSTP) == -1);
+        // add the process to the background process list
+        add_process(foreground_pid, fg_proc_name);
+        foreground_pid = -1;
+    } else{
+        printf("\n");
+    }
+}
+
+void handle_sigchld() { 
     int status;
     pid_t pid;
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
+    while ((pid = waitpid(-1, &status, WNOHANG|WUNTRACED)) > 0) {
         char *curr_proc = NULL;
-        for (int i = 0; i < bg_process_count; i++) {
-            if (bg_processes[i].pid == pid) {
-                curr_proc = bg_processes[i].command;
-                for (int j = i; j < bg_process_count - 1; j++) {
-                    bg_processes[j] = bg_processes[j + 1];
-                }
-                bg_process_count--;
+        for (int i = 0; i < process_count; i++) {
+            if (processes[i].pid == pid) {
+                curr_proc = malloc(strlen(processes[i].command) + 1);
+                strcpy(curr_proc, processes[i].command);
                 break;
             }
         }
@@ -87,12 +77,7 @@ void handle_background_processes() {
         } else if (WIFSIGNALED(status)) {
             printf("\nBackground process %s with pid: %d was terminated by signal %d\n", curr_proc, pid, WTERMSIG(status));
         }
-        update_process_state(pid, "Stopped");
         free(curr_proc);
     }
     return;
-}
-
-void handle_sigchld(int sig) {
-    handle_background_processes();
 }

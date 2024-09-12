@@ -5,6 +5,6 @@ void handle_log(char *command);
 void log_message(char *message);
 void log_print();
 void log_delete();
-void log_execute(char *command);
+void log_execute(int line_number);
 
 #endif
