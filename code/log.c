@@ -20,79 +20,71 @@ void handle_log(char *command) {
     return;
 }
 
+// Function to add a log message if it's different from the last one and maintain only 15 entries
 void log_message(char *message) {
     char logpath[PATH_MAX];
     snprintf(logpath, sizeof(logpath), "%s/log.txt", home_dir);
 
-    int file1 = open(logpath, O_CREAT | O_RDWR, 0644);
-    if (file1 == -1) {
-        perror("open() error");
-        return;
-    }
-    char line[1024*15];
-    if(read(file1, line, sizeof(line)) == -1){
-        perror("read() error");
-        return;
-    }
-    close(file1);
-
-    int temp=0;
-    int i=0;
-    char curr[INPUT_MAX_SIZE];
-    int c=0;
-    while(line[temp] != '\0'){
-        if(line[temp] == '\n'){
-            i++;
-            if(line[temp+1] != '\0'){
-                curr[0]='\0';
-            }
-            c=0;
-        } else{
-            curr[c] = line[temp];
-            curr[c+1] = '\0';
-            c++;
-        }
-        temp++;
-    }
-
-    // printf("%s\n", curr);  
-    // printf("%d\n", i);
-
-    if(i > 0 && strncmp(curr,message,strlen(message)) == 0){
+    int file = open(logpath, O_RDWR | O_CREAT, 0644);
+    if (file == -1) {
+        perror("Error opening file");
         return;
     }
 
-    if(i >= 15){
-        int file2 = open(logpath, O_CREAT | O_RDWR | O_TRUNC, 0644);
-        if (file2 == -1) {
-            perror("open() error");
-            return;
-        }
-        if (file2 == -1) {
-            perror("fopen() error");
-            return;
-        }
-        int j = 0;
-        while(line[j] != '\n'){
-            j++;
-        }
-        j++;
-        write(file2, line+j, strlen(line+j));
-        close(file2);
-    }
-
-    int file3 = open(logpath, O_CREAT | O_RDWR | O_APPEND, 0644);
-    if (file3 == -1) {
-        perror("fopen() error");
+    // Read the current content of the file
+    char buffer[INPUT_MAX_SIZE * 15] = {0};
+    ssize_t bytes_read = read(file, buffer, sizeof(buffer) - 1);
+    if (bytes_read == -1) {
+        perror("Error reading file");
+        close(file);
         return;
     }
-    write(file3, message, strlen(message));
+    buffer[bytes_read] = '\0';
+
+    // Count the number of lines and find the last entry
+    int line_count = 0;
+    char *line_start = buffer;
+    char *last_line = NULL;
+
+    for (char *ptr = buffer; *ptr != '\0'; ptr++) {
+        if (*ptr == '\n') {
+            line_count++;
+            last_line = line_start;
+            line_start = ptr + 1;
+        }
+    }
+
+    // If the last entry is the same as the new message, do nothing
+    if (last_line && strncmp(last_line, message, strlen(message)) == 0) {
+        close(file);
+        return;
+    }
+
+    // If there are already 15 entries, remove the oldest one
+    if (line_count >= 15) {
+        char *new_start = strchr(buffer, '\n');
+        if (new_start) {
+            new_start++;
+            size_t new_size = strlen(new_start);
+            memmove(buffer, new_start, new_size);
+            buffer[new_size] = '\0';
+        }
+    }
+
+    // Append the new message
+    lseek(file, 0, SEEK_SET); // Move to the start of the file for rewriting
+    if (write(file, buffer, strlen(buffer)) == -1) {
+        perror("Error writing to file");
+    }
+    if (write(file, message, strlen(message)) == -1) {
+        perror("Error writing to file");
+    }
     char newline = '\n';
-    write(file3, &newline, 1);
+    if (write(file, &newline, 1) == -1) {
+        perror("Error writing newline to file");
+    }
 
-    close(file3);
-
-    return;
+    close(file);
 }
 
 void log_print() {

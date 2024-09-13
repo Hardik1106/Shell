@@ -61,12 +61,17 @@ void handle_sigchld() {
     pid_t pid;
     while ((pid = waitpid(-1, &status, WNOHANG|WUNTRACED)) > 0) {
         char *curr_proc = NULL;
+        bool flag = false;
         for (int i = 0; i < process_count; i++) {
             if (processes[i].pid == pid) {
                 curr_proc = malloc(strlen(processes[i].command) + 1);
                 strcpy(curr_proc, processes[i].command);
+                flag = true;
                 break;
             }
+        }
+        if(!flag){
+            continue;
         }
         if (WIFEXITED(status)) {
             if(WEXITSTATUS(status) == 0){

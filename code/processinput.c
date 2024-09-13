@@ -102,10 +102,10 @@ void process_input(char *input) {
     strcpy(original_input, input);
     strcpy(input, "");
     // replacing the aliases
-    myshrc(original_input, input);
     // printf("Input: %s\n", input);
+    myshrc(original_input, input);
 
-    trim_whitespace(input);
+    strcpy(input, trim_whitespace(input));
 
     char *tokensc[MAX_TOKENS];
 

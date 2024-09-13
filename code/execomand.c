@@ -70,6 +70,13 @@ void execute_command(char *command, bool is_background) {
     // printf("Input file: %s\n", input_file);
     // printf("Output file: %s\n", output_file);
 
+    // making command correct
+    for(int i=0;i<strlen(command);i++){
+        if(command[i] == '<' || command[i] == '>'){
+            command[i] = '\0';
+        }
+    }
+    strcpy(command,trim_whitespace(command));
 
     if(input){
         trim_whitespace(input_file);
@@ -79,11 +86,16 @@ void execute_command(char *command, bool is_background) {
             close(Inputfd);
             return;
         }
-        if(dup2(Inputfd, STDIN_FILENO) == 1){
-            printf("Error in dup2\n");
+        char buffer[INPUT_MAX_SIZE];
+        int n = read(Inputfd, buffer, INPUT_MAX_SIZE);
+        if(n < 0){
+            printf("Error reading from input file\n");
             close(Inputfd);
             return;
         }
+        buffer[n] = '\0';
+        strcat(command, " ");
+        strcat(command, buffer);
         close(Inputfd);
     }
     if(output){
@@ -115,18 +127,9 @@ void execute_command(char *command, bool is_background) {
         close(Outputfd);
     }
 
-    // making command correct
-    for(int i=0;i<strlen(command);i++){
-        if(command[i] == '<' || command[i] == '>'){
-            command[i] = '\0';
-        }
-    }
-    strcpy(command,trim_whitespace(command));
-
     // custom commands
-    if(!input){
         if(strncmp(command, "hop", 3) == 0 && (strncmp(command+3,"\0",1) == 0 || strncmp(command+3," ",1) == 0)){
-            hop(command);
+            hop(command,(output|append),Stdout);
             return;
         }
         if(strncmp(command, "reveal", 6) == 0 && (strncmp(command+6,"\0",1) == 0 || strncmp(command+6," ",1) == 0)){
@@ -175,7 +178,6 @@ void execute_command(char *command, bool is_background) {
             fetch_man_page(token);
             return;
         }
-    }
     // system commands
     // printf("%d\n", is_background);
     // printf("Command: %s\n", command);
@@ -205,6 +207,7 @@ void execute_command(char *command, bool is_background) {
             printf("%s ", args[j]);
         }
         if (execvp(args[0], args) == -1) {
+            fg_proc_time = 0;
             printf("Error: %s: command not found\n", args[0]);
         }
         exit(EXIT_FAILURE);
@@ -222,6 +225,7 @@ void execute_command(char *command, bool is_background) {
             waitpid(pid, &status, WUNTRACED);
             foreground_pid = -1;
             strcpy(fg_proc_name, "");
+            fg_proc_time = 0;
             time(&end_time); // Record end time
             double elapsed_time = difftime(end_time, start_time);
             if (elapsed_time > 2) {
@@ -229,15 +233,17 @@ void execute_command(char *command, bool is_background) {
                 fg_proc_time = (int)elapsed_time;
             }
         } else{
-            add_process(pid, args[0]);
-            printf("Background process %s started with pid: %d\n", args[0], pid);
+            // Set a different group ID for the background process
+            if (setpgid(pid, 0) == -1) {
+                perror("Failed to set process group ID");
+            } else {
+                add_process(pid, args[0]);
+                printf("Background process %s started with pid: %d\n", args[0], pid);
+            }
         }
     }
 
     // restoring the stdin and stdout
-    if(input){
-        dup2(Stdin, STDIN_FILENO);
-    }
     if(output || append){
         dup2(Stdout, STDOUT_FILENO);
     }

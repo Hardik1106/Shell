@@ -28,8 +28,20 @@ void myshrc(char* command, char* result){
     i = 0;
     bool flag = 0;
     while(read(file, &line[i], 1) > 0){
-        if(line[i] == '\n'){
+        if(line[i] == '\n' || line[i] == EOF){
             line[i] = '\0';
+
+            // Handle comments 
+            char* comment_pos = strchr(line, '#');
+            if (comment_pos != NULL) {
+                *comment_pos = '\0';
+            }
+
+            if (strlen(line) == 0) {
+                i = 0; 
+                continue;
+            }
+
             // Process the line here
             if((strncmp(line,"}",1) == 0) && flag == 1){
                 for(int i=0;i<strlen(result);i++){

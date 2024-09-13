@@ -89,8 +89,13 @@ void reveal(char *command) {
         strcpy(temp, home_dir);
         strcat(temp, path + 1);
         path = temp;
-    } else if (strcmp(path, "-") == 0) {
-        path = prev_dir;
+    } else if (strncmp(path, "-",1) == 0) {
+        char temp[PATH_MAX];
+        strcpy(temp, prev_dir);
+        strcat(temp, path + 1);
+        path = temp;
+    } else if (strncmp(path, "/",1) == 0) {
+        path = path+1;
     }
 
     DIR *dir = opendir(path);

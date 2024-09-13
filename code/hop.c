@@ -14,7 +14,7 @@ char* makenice(char *command) {
     return command;
 }
 
-void hop(char* command) {
+void hop(char* command,bool output,int Stdout) {
     command += 3;
     strcpy(command,trim_whitespace(command));
     strcpy(command,makenice(command));
@@ -25,6 +25,21 @@ void hop(char* command) {
     while (token != NULL && i < 100) {
         args[i++] = token;
         token = strtok(NULL, " ");
+    }
+    // If no arguments are provided, goto home directory
+    if (i == 0) {
+        if (chdir(home_dir) != 0) {
+            perror("chdir() error");
+            return;
+        }
+        // Print the full path of the current working directory
+        char temp[PATH_MAX];
+        if (getcwd(temp, sizeof(temp)) != NULL) {
+            printf("%s\n", temp);
+        } else {
+            perror("getcwd() error");
+        }
+        return;
     }
 
     for (int j = 0; j < i; j++) {
@@ -61,6 +76,10 @@ void hop(char* command) {
             printf("%s\n", temp);
         } else {
             perror("getcwd() error");
+        }
+
+        if(output){
+            dup2(Stdout, STDOUT_FILENO);
         }
     }
     return;

@@ -14,6 +14,7 @@ void display_prompt() {
     uname(&sys_info);
 
     // Display the prompt with colors
+    // printf("%d\n", fg_proc_time);
     if (getcwd(cwd, sizeof(cwd)) != NULL) {
         if(fg_proc_time > 2){
             if (strncmp(cwd, home_dir, strlen(home_dir)) == 0) {
@@ -21,7 +22,6 @@ void display_prompt() {
             } else {
                 printf("<" COLOR_USERNAME "%s" COLOR_RESET "@" COLOR_SYSTEM "%s" COLOR_RESET ":%s %s : %ds> ", username, sys_info.nodename, cwd, fg_proc_name, fg_proc_time);
             }      
-            fg_proc_time = 0;
         } else {
             if (strncmp(cwd, home_dir, strlen(home_dir)) == 0) {
                 printf("<" COLOR_USERNAME "%s" COLOR_RESET "@" COLOR_SYSTEM "%s" COLOR_RESET ":~%s> ", username, sys_info.nodename, cwd + strlen(home_dir));
@@ -29,6 +29,7 @@ void display_prompt() {
                 printf("<" COLOR_USERNAME "%s" COLOR_RESET "@" COLOR_SYSTEM "%s" COLOR_RESET ":%s> ", username, sys_info.nodename, cwd);
             }
         }
+        fg_proc_time = 0;
     } else {
         perror("getcwd() error");
     }

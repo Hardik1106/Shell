@@ -9,7 +9,6 @@ void cleanup_background_processes() {
 }
 
 int main() {
-    Shell = getpid();
     // Get the home directory
     char temp[PATH_MAX];
     if (getcwd(temp, sizeof(temp)) == NULL) {
@@ -22,6 +21,7 @@ int main() {
 
     fg_proc_name = malloc(INPUT_MAX_SIZE);
 
+    Shell = getpid();
     struct sigaction act;
     act.sa_handler = handle_sigstop;
     sigemptyset(&act.sa_mask);
@@ -50,6 +50,8 @@ int main() {
         // Read the command
         char command[INPUT_MAX_SIZE];
         fgets(command, INPUT_MAX_SIZE, stdin);
+        // printf("%s\n", command);
+        command[strlen(command) - 1] = '\0';
         // handle ctrl+d
         if(feof(stdin)){
             printf("Loging Out...\n");
@@ -67,10 +69,12 @@ int main() {
             break;
         } else {
             bool flag = 0;
-            for(int i=0;i<strlen(command)-2;i++){
-                if(strncmp(command+i,"log",3)==0){
-                    flag = 1;
-                    break;
+            if(strlen(command)>=3){
+                for(int i=0;i<strlen(command)-2;i++){
+                    if(strncmp(command+i,"log",3)==0){
+                        flag = 1;
+                        break;
+                    }
                 }
             }
             if(!flag){
